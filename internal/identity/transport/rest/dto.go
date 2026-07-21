@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/a-aleesshin/gophermart/internal/identity"
+	"github.com/a-aleesshin/gophermart/internal/platform/httpserver"
 )
 
 var errBadRequest = errors.New("некорректный запрос")
@@ -59,10 +60,6 @@ func statusFor(err error) int {
 	}
 }
 
-type errorResponse struct {
-	Error string `json:"error"`
-}
-
 // writeError отдаёт ошибку в JSON; статус выводится из самой ошибки.
 //
 // Для 4xx сообщение доменное — клиенту полезно знать, что именно не так
@@ -76,20 +73,12 @@ func writeError(w http.ResponseWriter, err error) {
 		message = err.Error()
 	}
 
-	encodeError(w, status, message)
+	httpserver.WriteJSONError(w, status, message)
 }
 
 // writeStatusError — когда доменной ошибки нет: не пришёл заголовок, нет cookie.
 func writeStatusError(w http.ResponseWriter, status int) {
-	encodeError(w, status, http.StatusText(status))
-}
-
-func encodeError(w http.ResponseWriter, status int, message string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-
-	// Статус уже отправлен — ошибку записи исправить нечем.
-	_ = json.NewEncoder(w).Encode(errorResponse{Error: message})
+	httpserver.WriteJSONError(w, status, http.StatusText(status))
 }
 
 func writeTokens(w http.ResponseWriter, accessToken string) {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/a-aleesshin/gophermart/internal/identity/auth"
 	"github.com/a-aleesshin/gophermart/internal/identity/transport/rest"
+	"github.com/a-aleesshin/gophermart/internal/platform/httpserver"
 	"github.com/a-aleesshin/gophermart/internal/kernel/valueobject"
 )
 
@@ -52,7 +53,7 @@ func TestAuthenticator_ValidToken(t *testing.T) {
 
 	next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		nextCalled = true
-		gotUserID, gotOK = rest.UserIDFrom(r.Context())
+		gotUserID, gotOK = httpserver.UserIDFrom(r.Context())
 	})
 
 	request := httptest.NewRequest(http.MethodGet, "/api/user/orders", nil)
@@ -159,7 +160,7 @@ func TestAuthenticator_SchemeIsCaseInsensitive(t *testing.T) {
 
 func TestUserIDFrom_Missing(t *testing.T) {
 	// Act
-	userID, ok := rest.UserIDFrom(httptest.NewRequest(http.MethodGet, "/", nil).Context())
+	userID, ok := httpserver.UserIDFrom(httptest.NewRequest(http.MethodGet, "/", nil).Context())
 
 	// Assert
 	if ok {

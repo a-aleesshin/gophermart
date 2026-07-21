@@ -1,20 +1,17 @@
 package rest
 
 import (
-	"context"
 	"net/http"
 	"strings"
 
 	"github.com/a-aleesshin/gophermart/internal/identity/auth"
-	"github.com/a-aleesshin/gophermart/internal/kernel/valueobject"
+	"github.com/a-aleesshin/gophermart/internal/platform/httpserver"
 )
 
 // accessTokenVerifier — порт проверки access-токена.
 type accessTokenVerifier interface {
 	Verify(token string) (auth.AccessToken, error)
 }
-
-type userIDContextKey struct{}
 
 // Authenticator проверяет Bearer-токен и кладёт UserID в контекст запроса.
 func Authenticator(verifier accessTokenVerifier) func(http.Handler) http.Handler {
@@ -34,17 +31,11 @@ func Authenticator(verifier accessTokenVerifier) func(http.Handler) http.Handler
 				return
 			}
 
-			ctx := context.WithValue(r.Context(), userIDContextKey{}, token.UserID())
-			next.ServeHTTP(w, r.WithContext(ctx))
+			// Носитель актора живёт в platform, чтобы order и balance могли его
+			// прочитать, не импортируя identity.
+			next.ServeHTTP(w, r.WithContext(httpserver.WithUserID(r.Context(), token.UserID())))
 		})
 	}
-}
-
-// UserIDFrom достаёт аутентифицированного пользователя из контекста запроса.
-func UserIDFrom(ctx context.Context) (valueobject.UserID, bool) {
-	userID, ok := ctx.Value(userIDContextKey{}).(valueobject.UserID)
-
-	return userID, ok
 }
 
 func bearerToken(r *http.Request) (string, bool) {

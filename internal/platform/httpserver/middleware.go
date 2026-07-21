@@ -2,7 +2,6 @@ package httpserver
 
 import (
 	"compress/gzip"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -11,13 +10,10 @@ import (
 
 type Middleware func(http.Handler) http.Handler
 
+// writeJSONError — сокращение для случаев, когда сообщения нет и наружу уходит
+// только текст статуса (паника, битое тело запроса).
 func writeJSONError(w http.ResponseWriter, status int) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-
-	_ = json.NewEncoder(w).Encode(struct {
-		Error string `json:"error"`
-	}{Error: http.StatusText(status)})
+	WriteJSONError(w, status, http.StatusText(status))
 }
 
 func Chain(handler http.Handler, middlewares ...Middleware) http.Handler {
