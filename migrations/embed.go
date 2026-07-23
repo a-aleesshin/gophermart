@@ -7,5 +7,7 @@ package migrations
 
 import "embed"
 
+// FS — встроенные файлы миграций; источник для golang-migrate (iofs).
+//
 //go:embed *.sql
 var FS embed.FS

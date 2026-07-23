@@ -1,3 +1,5 @@
+// Package usecase — способность процессинга: опрос системы расчёта по одному
+// заказу и применение результата (статус + начисление).
 package usecase
 
 import (
@@ -10,23 +12,32 @@ import (
 	"github.com/a-aleesshin/gophermart/internal/order"
 )
 
+// AccrualSource — порт запроса расчёта у внешней системы.
 type AccrualSource interface {
 	Fetch(ctx context.Context, number string) (accrual.Result, error)
 }
 
+// Applier — порт атомарного применения результата: новый статус заказа
+// и, при наличии, начисление на счёт (одна транзакция, ADR 0006).
 type Applier interface {
 	Apply(ctx context.Context, o order.Order, accrual *valueobject.Money) error
 }
 
+// ProcessOrderHandler обрабатывает один заказ: опрашивает систему расчёта
+// и применяет результат.
 type ProcessOrderHandler struct {
 	accrual AccrualSource
 	applier Applier
 }
 
+// NewProcessOrderHandler собирает обработчик процессинга.
 func NewProcessOrderHandler(accrualSource AccrualSource, applier Applier) ProcessOrderHandler {
 	return ProcessOrderHandler{accrual: accrualSource, applier: applier}
 }
 
+// Handle опрашивает систему расчёта по заказу o и применяет переход статуса.
+// Незарегистрированный заказ и отсутствие изменений — не ошибка; заказ будет
+// опрошен снова на следующем тике воркера.
 func (h ProcessOrderHandler) Handle(ctx context.Context, o order.Order) error {
 	result, err := h.accrual.Fetch(ctx, o.Number().String())
 	if errors.Is(err, accrual.ErrOrderNotRegistered) {

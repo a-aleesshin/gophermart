@@ -1,3 +1,5 @@
+// Package postgres — outbound-адаптер identity: таблицы accounts и sessions,
+// перевод ошибок БД в доменные.
 package postgres
 
 import (
@@ -23,10 +25,12 @@ type AccountRepo struct {
 	db pg.DB
 }
 
+// NewAccountRepo собирает репозиторий аккаунтов.
 func NewAccountRepo(db pg.DB) AccountRepo {
 	return AccountRepo{db: db}
 }
 
+// ExistsByLogin сообщает, занят ли логин.
 func (r AccountRepo) ExistsByLogin(ctx context.Context, login identity.Login) (bool, error) {
 	const query = `SELECT EXISTS (SELECT 1 FROM accounts WHERE login = $1)`
 
@@ -38,6 +42,8 @@ func (r AccountRepo) ExistsByLogin(ctx context.Context, login identity.Login) (b
 	return exists, nil
 }
 
+// Create вставляет аккаунт. Конфликт по логину превращается
+// в identity.ErrLoginTaken.
 func (r AccountRepo) Create(ctx context.Context, account identity.Account) error {
 	const query = `INSERT INTO accounts (id, login, password_hash) VALUES ($1, $2, $3)`
 
@@ -58,6 +64,7 @@ func (r AccountRepo) Create(ctx context.Context, account identity.Account) error
 	return nil
 }
 
+// FindByLogin ищет аккаунт по логину; отсутствие — identity.ErrAccountNotFound.
 func (r AccountRepo) FindByLogin(ctx context.Context, login identity.Login) (identity.Account, error) {
 	const query = `SELECT id, login, password_hash FROM accounts WHERE login = $1`
 

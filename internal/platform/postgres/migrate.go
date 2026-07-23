@@ -13,6 +13,8 @@ import (
 	"github.com/a-aleesshin/gophermart/migrations"
 )
 
+// Migrate применяет встроенные миграции к БД по DSN; отсутствие новых
+// миграций — не ошибка.
 func Migrate(dsn string) error {
 	source, err := iofs.New(migrations.FS, ".")
 	if err != nil {

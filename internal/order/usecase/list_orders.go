@@ -7,22 +7,27 @@ import (
 	"github.com/a-aleesshin/gophermart/internal/order"
 )
 
+// OrderLister — порт выборки заказов для ListOrdersHandler.
 type OrderLister interface {
 	ListByUser(ctx context.Context, userID valueobject.UserID) ([]order.Order, error)
 }
 
+// ListOrdersResult — заказы пользователя от новых к старым.
 type ListOrdersResult struct {
 	Orders []order.Order
 }
 
+// ListOrdersHandler отдаёт список заказов пользователя.
 type ListOrdersHandler struct {
 	orders OrderLister
 }
 
+// NewListOrdersHandler собирает обработчик списка заказов.
 func NewListOrdersHandler(orders OrderLister) ListOrdersHandler {
 	return ListOrdersHandler{orders: orders}
 }
 
+// Handle возвращает заказы актора; пустой список — не ошибка.
 func (h ListOrdersHandler) Handle(
 	ctx context.Context,
 	actor valueobject.UserID,

@@ -8,6 +8,7 @@ import (
 	"time"
 )
 
+// Middleware — стандартная сигнатура HTTP-middleware.
 type Middleware func(http.Handler) http.Handler
 
 // writeJSONError — сокращение для случаев, когда сообщения нет и наружу уходит
@@ -16,6 +17,7 @@ func writeJSONError(w http.ResponseWriter, status int) {
 	WriteJSONError(w, status, http.StatusText(status))
 }
 
+// Chain оборачивает handler в middleware; первый в списке — внешний.
 func Chain(handler http.Handler, middlewares ...Middleware) http.Handler {
 	for i := len(middlewares) - 1; i >= 0; i-- {
 		handler = middlewares[i](handler)
@@ -24,6 +26,9 @@ func Chain(handler http.Handler, middlewares ...Middleware) http.Handler {
 	return handler
 }
 
+// Recover ловит панику обработчика, логирует её и отвечает 500. В цепочке
+// стоит дважды: снаружи (страховка для middleware) и внутри Gzip — чтобы 500
+// ушёл клиенту корректным gzip-потоком, а не 200 с битым телом.
 func Recover(log *slog.Logger) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -43,6 +48,7 @@ func Recover(log *slog.Logger) Middleware {
 	}
 }
 
+// RequestLogger логирует метод, путь, статус, размер и длительность запроса.
 func RequestLogger(log *slog.Logger) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -62,6 +68,8 @@ func RequestLogger(log *slog.Logger) Middleware {
 	}
 }
 
+// Gzip распаковывает тело запроса с Content-Encoding: gzip (битое тело — 400)
+// и сжимает ответ, если клиент прислал Accept-Encoding: gzip.
 func Gzip(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.Header.Get("Content-Encoding"), "gzip") {

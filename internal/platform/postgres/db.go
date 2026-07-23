@@ -1,3 +1,5 @@
+// Package postgres — инфраструктура БД: пул соединений, применение миграций
+// и интерфейс DB, позволяющий репозиториям работать и с пулом, и с транзакцией.
 package postgres
 
 import (
@@ -9,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// DB — общий срез API pgx, который реализуют и *pgxpool.Pool, и pgx.Tx:
+// репозиторий, принимающий DB, работает и вне, и внутри транзакции.
 type DB interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)

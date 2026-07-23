@@ -5,10 +5,14 @@ import (
 	"strings"
 )
 
+// OrderNumber — номер заказа, в счёт которого списываются баллы. Дубль
+// order.Number осознанный: контексты не импортируют друг друга (ADR 0001).
 type OrderNumber struct {
 	value string
 }
 
+// NewOrderNumber валидирует и создаёт номер заказа. Возвращает
+// ErrNumberEmpty, ErrNumberNotDigits или ErrNumberLuhn.
 func NewOrderNumber(value string) (OrderNumber, error) {
 	trimmed := strings.TrimSpace(value)
 
@@ -27,10 +31,13 @@ func NewOrderNumber(value string) (OrderNumber, error) {
 	return OrderNumber{value: trimmed}, nil
 }
 
+// String возвращает номер как строку цифр.
 func (n OrderNumber) String() string { return n.value }
 
+// IsZero сообщает, что номер не инициализирован.
 func (n OrderNumber) IsZero() bool { return n.value == "" }
 
+// Equals сравнивает два номера по значению.
 func (n OrderNumber) Equals(other OrderNumber) bool { return n.value == other.value }
 
 func isDigits(value string) bool {

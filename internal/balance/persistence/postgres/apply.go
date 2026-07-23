@@ -8,6 +8,9 @@ import (
 	pg "github.com/a-aleesshin/gophermart/internal/platform/postgres"
 )
 
+// ApplyAccrual зачисляет начисление на счёт пользователя, создавая строку
+// счёта при первом начислении. Вызывается из транзакции processing вместе
+// с обновлением статуса заказа (ADR 0006).
 func ApplyAccrual(
 	ctx context.Context,
 	db pg.DB,

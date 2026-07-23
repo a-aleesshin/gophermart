@@ -8,6 +8,9 @@ import (
 	pg "github.com/a-aleesshin/gophermart/internal/platform/postgres"
 )
 
+// SaveStatus обновляет статус и начисление заказа, только если он ещё не в
+// терминальном статусе. Возвращает false, если строка не изменилась — так
+// конкурентный воркер узнаёт, что заказ уже обработан, и не начисляет повторно.
 func SaveStatus(ctx context.Context, db pg.DB, o order.Order) (bool, error) {
 	const query = `
 		UPDATE orders

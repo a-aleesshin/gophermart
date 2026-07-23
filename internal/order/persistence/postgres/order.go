@@ -1,3 +1,5 @@
+// Package postgres — outbound-адаптер контекста заказов: хранение заказов
+// в таблице orders и перевод ошибок БД в доменные.
 package postgres
 
 import (
@@ -17,14 +19,19 @@ import (
 // uniqueViolation — код нарушения UNIQUE в PostgreSQL.
 const uniqueViolation = "23505"
 
+// OrderRepo — репозиторий заказов. Удовлетворяет порты usecase.OrderRepo,
+// usecase.OrderLister и worker-порт ListPending.
 type OrderRepo struct {
 	db pg.DB
 }
 
+// NewOrderRepo собирает репозиторий поверх пула или транзакции.
 func NewOrderRepo(db pg.DB) OrderRepo {
 	return OrderRepo{db: db}
 }
 
+// Create вставляет новый заказ. Конфликт по номеру превращается
+// в order.ErrNumberTaken.
 func (r OrderRepo) Create(ctx context.Context, accepted order.Order) error {
 	const query = `
 		INSERT INTO orders (number, user_id, status, accrual, uploaded_at)
@@ -49,6 +56,7 @@ func (r OrderRepo) Create(ctx context.Context, accepted order.Order) error {
 	return nil
 }
 
+// FindByNumber ищет заказ по номеру; отсутствие — order.ErrNotFound.
 func (r OrderRepo) FindByNumber(ctx context.Context, number order.Number) (order.Order, error) {
 	const query = `
 		SELECT number, user_id, status, accrual, uploaded_at
@@ -66,6 +74,8 @@ func (r OrderRepo) FindByNumber(ctx context.Context, number order.Number) (order
 	return found, nil
 }
 
+// ListByUser отдаёт заказы пользователя от новых к старым; номер — разрыв
+// ничьей при равном времени загрузки.
 func (r OrderRepo) ListByUser(ctx context.Context, userID valueobject.UserID) ([]order.Order, error) {
 	const query = `
 		SELECT number, user_id, status, accrual, uploaded_at

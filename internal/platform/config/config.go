@@ -13,6 +13,8 @@ import (
 // ErrDatabaseURIRequired — адрес БД обязателен и не задан ни флагом, ни окружением.
 var ErrDatabaseURIRequired = errors.New("не задан адрес БД: флаг -d или DATABASE_URI")
 
+// Config — конфигурация сервиса: обязательные параметры из ТЗ и расширения
+// аутентификации сверх него.
 type Config struct {
 	// Из ТЗ.
 	RunAddress           string

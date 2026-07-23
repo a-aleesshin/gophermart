@@ -1,3 +1,5 @@
+// Package postgres — outbound-адаптер счёта лояльности: таблицы balances
+// и withdrawals, атомарное списание без ухода в минус.
 package postgres
 
 import (
@@ -13,14 +15,19 @@ import (
 	"github.com/a-aleesshin/gophermart/internal/kernel/valueobject"
 )
 
+// BalanceRepo — репозиторий счёта. Удовлетворяет порты usecase.BalanceFinder,
+// usecase.Withdrawer и usecase.WithdrawalLister.
 type BalanceRepo struct {
 	pool *pgxpool.Pool
 }
 
+// NewBalanceRepo собирает репозиторий поверх пула соединений: списание
+// открывает собственную транзакцию.
 func NewBalanceRepo(pool *pgxpool.Pool) BalanceRepo {
 	return BalanceRepo{pool: pool}
 }
 
+// FindByUser читает счёт пользователя; отсутствие строки — balance.ErrNotFound.
 func (r BalanceRepo) FindByUser(ctx context.Context, userID valueobject.UserID) (balance.Balance, error) {
 	const query = `SELECT current, withdrawn FROM balances WHERE user_id = $1`
 

@@ -2,6 +2,8 @@ package identity
 
 import "errors"
 
+// Ошибки домена аутентификации: конфликты регистрации, неверные учётные
+// данные и невалидные refresh-сессии.
 var (
 	ErrLoginTaken = errors.New("логин уже занят")
 

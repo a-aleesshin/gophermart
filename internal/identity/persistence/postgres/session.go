@@ -19,10 +19,13 @@ type SessionRepo struct {
 	db pg.DB
 }
 
+// NewSessionRepo собирает репозиторий сессий.
 func NewSessionRepo(db pg.DB) SessionRepo {
 	return SessionRepo{db: db}
 }
 
+// Save вставляет сессию или обновляет существующую (upsert по id) —
+// одним методом сохраняются и новые, и погашенные ротацией сессии.
 func (r SessionRepo) Save(ctx context.Context, session identity.Session) error {
 	const query = `
 		INSERT INTO sessions (id, user_id, secret_hash, status, expires_at, used_at, created_at)
@@ -49,6 +52,7 @@ func (r SessionRepo) Save(ctx context.Context, session identity.Session) error {
 	return nil
 }
 
+// FindByID ищет сессию по id; отсутствие — identity.ErrSessionNotFound.
 func (r SessionRepo) FindByID(ctx context.Context, id identity.SessionID) (identity.Session, error) {
 	const query = `
 		SELECT id, user_id, secret_hash, status, expires_at, used_at, created_at

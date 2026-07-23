@@ -1,3 +1,5 @@
+// Package rest — inbound-адаптер контекста заказов: HTTP-хендлеры
+// POST/GET /api/user/orders и перевод доменных ошибок в статусы ответа.
 package rest
 
 import (
@@ -23,15 +25,18 @@ type orderLister interface {
 	Handle(ctx context.Context, actor valueobject.UserID) (usecase.ListOrdersResult, error)
 }
 
+// Handler — HTTP-хендлеры контекста заказов.
 type Handler struct {
 	upload orderUploader
 	list   orderLister
 }
 
+// NewHandler собирает хендлер поверх юзкейсов загрузки и списка заказов.
 func NewHandler(upload orderUploader, list orderLister) Handler {
 	return Handler{upload: upload, list: list}
 }
 
+// Routes регистрирует маршруты заказов под middleware аутентификации.
 func (h Handler) Routes(r chi.Router, authenticate func(http.Handler) http.Handler) {
 	r.Group(func(r chi.Router) {
 		r.Use(authenticate)

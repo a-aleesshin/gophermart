@@ -1,3 +1,4 @@
+// Package worker — фоновый пул процессинга.
 package worker
 
 import (
@@ -19,6 +20,8 @@ type orderProcessor interface {
 	Handle(ctx context.Context, o order.Order) error
 }
 
+// Config — настройки пула; нулевые значения заменяются дефолтами
+// (4 воркера, тик 1 секунда, батч 50 заказов).
 type Config struct {
 	Workers      int
 	PollInterval time.Duration
@@ -39,6 +42,7 @@ func (c Config) withDefaults() Config {
 	return c
 }
 
+// Pool — пул горутин фоновой обработки заказов.
 type Pool struct {
 	source    orderSource
 	processor orderProcessor
@@ -47,6 +51,7 @@ type Pool struct {
 	limiter   *rateLimiter
 }
 
+// New собирает пул с общим rate-limiter'ом на всех воркеров.
 func New(source orderSource, processor orderProcessor, cfg Config, log *slog.Logger) *Pool {
 	return &Pool{
 		source:    source,
@@ -57,6 +62,8 @@ func New(source orderSource, processor orderProcessor, cfg Config, log *slog.Log
 	}
 }
 
+// Run запускает воркеров и цикл поллинга; блокируется до отмены ctx,
+// затем дожидается завершения всех воркеров.
 func (p *Pool) Run(ctx context.Context) error {
 	jobs := make(chan order.Order)
 

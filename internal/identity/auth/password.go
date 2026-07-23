@@ -13,12 +13,15 @@ import (
 	"github.com/a-aleesshin/gophermart/internal/identity"
 )
 
+// Ошибки разбора сохранённого хеша пароля.
 var (
 	ErrHashMalformed = errors.New("некорректный формат хеша пароля")
 	ErrHashVersion   = errors.New("неподдерживаемая версия argon2")
 	ErrHashAlgorithm = errors.New("неподдерживаемый алгоритм хеша")
 )
 
+// Argon2idParams — параметры argon2id; кодируются в PHC-строку вместе
+// с хешем, поэтому их смена не ломает уже сохранённые пароли.
 type Argon2idParams struct {
 	Memory      uint32 // KiB
 	Iterations  uint32
@@ -27,6 +30,7 @@ type Argon2idParams struct {
 	KeyLength   uint32
 }
 
+// DefaultArgon2idParams — рекомендованные параметры: 64 MiB, 3 итерации.
 func DefaultArgon2idParams() Argon2idParams {
 	return Argon2idParams{
 		Memory:      64 * 1024,
@@ -37,14 +41,18 @@ func DefaultArgon2idParams() Argon2idParams {
 	}
 }
 
+// Hasher хеширует и проверяет пароли алгоритмом argon2id.
 type Hasher struct {
 	params Argon2idParams
 }
 
+// NewHasher собирает хешер с заданными параметрами argon2id.
 func NewHasher(params Argon2idParams) Hasher {
 	return Hasher{params: params}
 }
 
+// Hash хеширует пароль со случайной солью и возвращает PHC-строку вида
+// $argon2id$v=19$m=...,t=...,p=...$salt$key.
 func (h Hasher) Hash(password string) (identity.PasswordHash, error) {
 	salt := make([]byte, h.params.SaltLength)
 	if _, err := rand.Read(salt); err != nil {
@@ -67,6 +75,8 @@ func (h Hasher) Hash(password string) (identity.PasswordHash, error) {
 	return identity.NewPasswordHash(encoded)
 }
 
+// Verify сверяет пароль с сохранённым хешем за константное время; параметры
+// argon2id берутся из самой PHC-строки.
 func (h Hasher) Verify(password string, hash identity.PasswordHash) (bool, error) {
 	params, salt, key, err := decodeHash(hash.String())
 	if err != nil {

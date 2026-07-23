@@ -1,3 +1,6 @@
+// Package httpserver — generic HTTP-инфраструктура: сервер с graceful
+// shutdown, middleware (Recover, RequestLogger, Gzip), единый JSON-конверт
+// ошибок и переносчик актора в request-контексте.
 package httpserver
 
 import (
@@ -10,11 +13,13 @@ import (
 
 const shutdownTimeout = 10 * time.Second
 
+// Server — HTTP-сервер с консервативными таймаутами и graceful shutdown.
 type Server struct {
 	server *http.Server
 	log    *slog.Logger
 }
 
+// New собирает сервер поверх готового handler'а.
 func New(address string, handler http.Handler, log *slog.Logger) *Server {
 	return &Server{
 		server: &http.Server{
@@ -29,6 +34,7 @@ func New(address string, handler http.Handler, log *slog.Logger) *Server {
 	}
 }
 
+// Run слушает адрес до отмены ctx, затем гасит сервер с таймаутом 10 секунд.
 func (s *Server) Run(ctx context.Context) error {
 	listenErr := make(chan error, 1)
 

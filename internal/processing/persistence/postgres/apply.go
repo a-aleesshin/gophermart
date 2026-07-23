@@ -1,3 +1,5 @@
+// Package postgres — транзакционный адаптер процессинга: единственное место,
+// атомарно сшивающее таблицы двух контекстов — orders и balances (ADR 0006).
 package postgres
 
 import (
@@ -12,14 +14,20 @@ import (
 	orderpg "github.com/a-aleesshin/gophermart/internal/order/persistence/postgres"
 )
 
+// Applier применяет результат процессинга в одной транзакции.
+// Реализует usecase.Applier.
 type Applier struct {
 	pool *pgxpool.Pool
 }
 
+// NewApplier собирает адаптер поверх пула соединений.
 func NewApplier(pool *pgxpool.Pool) Applier {
 	return Applier{pool: pool}
 }
 
+// Apply атомарно сохраняет статус заказа и, если accrual не nil, зачисляет
+// баллы на счёт владельца. Если заказ уже переведён в терминальный статус
+// конкурентом, транзакция ничего не меняет — повторного начисления не будет.
 func (a Applier) Apply(ctx context.Context, o order.Order, accrual *valueobject.Money) error {
 	tx, err := a.pool.Begin(ctx)
 	if err != nil {

@@ -1,3 +1,5 @@
+// Package rest — inbound-адаптер identity: HTTP-хендлеры регистрации, входа
+// и ротации токенов плюс middleware аутентификации по Bearer-токену.
 package rest
 
 import (
@@ -31,6 +33,8 @@ type CookieConfig struct {
 	TTL      time.Duration
 }
 
+// DefaultCookieConfig — HttpOnly; Secure; SameSite=Lax cookie с областью
+// /api/user и заданным сроком жизни.
 func DefaultCookieConfig(ttl time.Duration) CookieConfig {
 	return CookieConfig{
 		Name:     "refresh_token",
@@ -41,6 +45,7 @@ func DefaultCookieConfig(ttl time.Duration) CookieConfig {
 	}
 }
 
+// Handler — HTTP-хендлеры identity.
 type Handler struct {
 	register registerExecutor
 	login    loginExecutor
@@ -48,6 +53,7 @@ type Handler struct {
 	cookie   CookieConfig
 }
 
+// NewHandler собирает хендлер поверх процессов регистрации, входа и ротации.
 func NewHandler(
 	register registerExecutor,
 	login loginExecutor,
@@ -57,6 +63,7 @@ func NewHandler(
 	return Handler{register: register, login: login, refresh: refresh, cookie: cookie}
 }
 
+// Routes регистрирует публичные маршруты identity (без аутентификации).
 func (h Handler) Routes(r chi.Router) {
 	r.Post("/api/user/register", h.Register)
 	r.Post("/api/user/login", h.Login)

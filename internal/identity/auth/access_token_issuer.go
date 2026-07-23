@@ -10,6 +10,7 @@ import (
 	"github.com/a-aleesshin/gophermart/internal/kernel/valueobject"
 )
 
+// ErrAccessTokenInvalid — токен не прошёл проверку подписи, claims или срока.
 var ErrAccessTokenInvalid = errors.New("невалидный access-токен")
 
 // AccessTokenIssuer выпускает и проверяет access-токены (JWT, HS256).
@@ -21,6 +22,7 @@ type AccessTokenIssuer struct {
 	now      func() time.Time
 }
 
+// NewAccessTokenIssuer собирает издателя; nil вместо now заменяется time.Now.
 func NewAccessTokenIssuer(
 	secret []byte,
 	issuer, audience string,
@@ -40,6 +42,7 @@ func NewAccessTokenIssuer(
 	}
 }
 
+// Generate выпускает подписанный JWT для пользователя со сроком ttl.
 func (i AccessTokenIssuer) Generate(userID valueobject.UserID) (AccessToken, error) {
 	issuedAt := i.now()
 	expiresAt := issuedAt.Add(i.ttl)

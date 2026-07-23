@@ -7,6 +7,7 @@ import (
 	"github.com/a-aleesshin/gophermart/internal/kernel/valueobject"
 )
 
+// ErrUnknownStatus — система расчёта вернула статус, которого нет в протоколе.
 var ErrUnknownStatus = errors.New("accrual: неизвестный статус расчёта")
 
 // Внешние статусы системы расчёта.
@@ -17,6 +18,8 @@ const (
 	externalProcessed  = "PROCESSED"
 )
 
+// Status — внутренний статус расчёта; внешние REGISTERED и PROCESSING
+// схлопываются в StatusProcessing.
 type Status int
 
 const (
@@ -35,18 +38,24 @@ type Result struct {
 	hasAccrual bool
 }
 
+// Status возвращает статус расчёта.
 func (r Result) Status() Status { return r.status }
 
+// Accrual возвращает начисленную сумму и признак её наличия.
 func (r Result) Accrual() (valueobject.Money, bool) { return r.accrual, r.hasAccrual }
 
+// ResultProcessing — расчёт ещё не завершён.
 func ResultProcessing() Result { return Result{status: StatusProcessing} }
 
+// ResultInvalid — в расчёте отказано.
 func ResultInvalid() Result { return Result{status: StatusInvalid} }
 
+// ResultProcessed — расчёт завершён с начислением.
 func ResultProcessed(accrual valueobject.Money) Result {
 	return Result{status: StatusProcessed, accrual: accrual, hasAccrual: true}
 }
 
+// ResultProcessedNoAccrual — расчёт завершён, начисления нет.
 func ResultProcessedNoAccrual() Result { return Result{status: StatusProcessed} }
 
 func newResult(externalStatus string, accrual *valueobject.Money) (Result, error) {

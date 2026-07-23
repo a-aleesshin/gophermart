@@ -10,27 +10,34 @@ import (
 	"github.com/a-aleesshin/gophermart/internal/kernel/valueobject"
 )
 
+// AccessTokenGenerator — порт выпуска access-токена.
 type AccessTokenGenerator interface {
 	Generate(userID valueobject.UserID) (auth.AccessToken, error)
 }
 
+// TokenHasher — порт хеширования секрета refresh-токена.
 type TokenHasher interface {
 	Hash(secret string) (string, error)
 }
 
+// SessionRepo — порт сохранения сессии для IssueSessionHandler.
 type SessionRepo interface {
 	Save(ctx context.Context, session identity.Session) error
 }
 
+// IssueSessionCommand — пользователь, которому выпускается сессия.
 type IssueSessionCommand struct {
 	UserID valueobject.UserID
 }
 
+// IssueSessionResult — пара токенов: refresh в открытом виде (показывается
+// один раз) и подписанный access.
 type IssueSessionResult struct {
 	RefreshToken string
 	AccessToken  string
 }
 
+// IssueSessionHandler выпускает пару access/refresh-токенов.
 type IssueSessionHandler struct {
 	accessTokenGenerator AccessTokenGenerator
 	tokenHasher          TokenHasher
@@ -39,6 +46,7 @@ type IssueSessionHandler struct {
 	now                  func() time.Time
 }
 
+// NewIssueSessionHandler собирает обработчик; nil вместо now заменяется time.Now.
 func NewIssueSessionHandler(
 	accessTokenGenerator AccessTokenGenerator,
 	tokenHasher TokenHasher,
@@ -59,6 +67,8 @@ func NewIssueSessionHandler(
 	}
 }
 
+// Handle выпускает access-токен и refresh-сессию: в БД сохраняется только
+// хеш секрета, клиенту уходит полный токен.
 func (h IssueSessionHandler) Handle(ctx context.Context, command IssueSessionCommand) (IssueSessionResult, error) {
 	accessToken, err := h.accessTokenGenerator.Generate(command.UserID)
 	if err != nil {
