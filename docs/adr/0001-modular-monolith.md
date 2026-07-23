@@ -29,6 +29,4 @@ internal/
 
 ## Точка сборки
 
-`cmd/gophermart/main.go` флаги `-a/-d/-r`, сигналы ОС, wiring фич. Коллизии имён
-пакетов (`postgres`, `rest`, `usecase` встречаются в нескольких фичах) гасятся
-здесь алиасами (`orderpg`, `orderhttp`, `orderuc`).
+`cmd/gophermart/main.go` флаги `-a/-d/-r`, сигналы ОС, wiring фич.
