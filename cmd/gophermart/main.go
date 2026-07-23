@@ -6,13 +6,20 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/sync/errgroup"
 
+	"github.com/a-aleesshin/gophermart/internal/accrual"
+	balancepg "github.com/a-aleesshin/gophermart/internal/balance/persistence/postgres"
+	balancerest "github.com/a-aleesshin/gophermart/internal/balance/transport/rest"
+	balanceuc "github.com/a-aleesshin/gophermart/internal/balance/usecase"
 	"github.com/a-aleesshin/gophermart/internal/identity/auth"
 	"github.com/a-aleesshin/gophermart/internal/identity/orchestration"
 	identitypg "github.com/a-aleesshin/gophermart/internal/identity/persistence/postgres"
@@ -25,7 +32,12 @@ import (
 	"github.com/a-aleesshin/gophermart/internal/platform/httpserver"
 	"github.com/a-aleesshin/gophermart/internal/platform/logger"
 	pg "github.com/a-aleesshin/gophermart/internal/platform/postgres"
+	processingpg "github.com/a-aleesshin/gophermart/internal/processing/persistence/postgres"
+	processinguc "github.com/a-aleesshin/gophermart/internal/processing/usecase"
+	"github.com/a-aleesshin/gophermart/internal/processing/worker"
 )
+
+const accrualHTTPTimeout = 10 * time.Second
 
 func main() {
 	if err := run(); err != nil {
@@ -62,8 +74,6 @@ func run() error {
 
 	log.Info("миграции применены")
 
-	// Издатель access-токенов общий: identity ими подписывает, Authenticator
-	// проверяет. Поэтому создаётся здесь, а не внутри сборки фичи.
 	accessTokens := auth.NewAccessTokenIssuer(
 		cfg.JWTSecret, cfg.JWTIssuer, cfg.JWTAudience, cfg.AccessTTL, time.Now,
 	)
@@ -75,6 +85,7 @@ func run() error {
 	}
 
 	orderHandler := buildOrderHandler(pool)
+	balanceHandler := buildBalanceHandler(pool)
 
 	router := chi.NewRouter()
 	router.Use(
@@ -83,16 +94,38 @@ func run() error {
 		httpserver.Gzip,
 	)
 
-	// Каждая фича монтирует свои маршруты сама; защищённым передаётся middleware
-	// аутентификации, публичным (register/login/refresh) он не нужен.
 	identityHandler.Routes(router)
 	orderHandler.Routes(router, authenticate)
+	balanceHandler.Routes(router, authenticate)
 
-	return httpserver.New(cfg.RunAddress, router, log).Run(ctx)
+	group, groupCtx := errgroup.WithContext(ctx)
+
+	group.Go(func() error {
+		return httpserver.New(cfg.RunAddress, router, log).Run(groupCtx)
+	})
+
+	if cfg.AccrualSystemAddress != "" {
+		processing := buildWorkerPool(cfg, pool, log)
+		group.Go(func() error {
+			return processing.Run(groupCtx)
+		})
+	} else {
+		log.Warn("ACCRUAL_SYSTEM_ADDRESS не задан — фоновый расчёт начислений отключён")
+	}
+
+	return group.Wait()
 }
 
-// buildIdentityHandler собирает фичу identity:
-// адаптеры → механизмы → юзкейсы → оркестрации → транспорт.
+func buildWorkerPool(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger) *worker.Pool {
+	accrualClient := accrual.NewClient(cfg.AccrualSystemAddress, &http.Client{Timeout: accrualHTTPTimeout})
+	applier := processingpg.NewApplier(pool)
+	orders := orderpg.NewOrderRepo(pool)
+
+	processOrder := processinguc.NewProcessOrderHandler(accrualClient, applier)
+
+	return worker.New(orders, processOrder, worker.Config{}, log)
+}
+
 func buildIdentityHandler(
 	cfg config.Config,
 	db pg.DB,
@@ -104,8 +137,6 @@ func buildIdentityHandler(
 	passwords := auth.NewHasher(auth.DefaultArgon2idParams())
 	secrets := auth.NewSecretHasher()
 
-	// dummyHash считается один раз: verify_credentials сверяет пароль против него,
-	// когда логин не найден, чтобы время ответа не выдавало существование логина.
 	dummyHash, err := passwords.Hash(randomSecret())
 	if err != nil {
 		return identityrest.Handler{}, fmt.Errorf("подготовка dummy-хеша: %w", err)
@@ -126,8 +157,6 @@ func buildIdentityHandler(
 	return identityrest.NewHandler(register, login, refresh, cookie), nil
 }
 
-// buildOrderHandler собирает фичу order. Оркестраций здесь нет: обе способности
-// атомарны, композировать нечего.
 func buildOrderHandler(db pg.DB) orderrest.Handler {
 	orders := orderpg.NewOrderRepo(db)
 
@@ -135,6 +164,16 @@ func buildOrderHandler(db pg.DB) orderrest.Handler {
 	list := orderuc.NewListOrdersHandler(orders)
 
 	return orderrest.NewHandler(upload, list)
+}
+
+func buildBalanceHandler(pool *pgxpool.Pool) balancerest.Handler {
+	balances := balancepg.NewBalanceRepo(pool)
+
+	getBalance := balanceuc.NewGetBalanceHandler(balances)
+	withdraw := balanceuc.NewWithdrawHandler(balances, time.Now)
+	listWithdrawals := balanceuc.NewListWithdrawalsHandler(balances)
+
+	return balancerest.NewHandler(getBalance, withdraw, listWithdrawals)
 }
 
 func randomSecret() string {
