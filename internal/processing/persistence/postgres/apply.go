@@ -27,8 +27,12 @@ func (a Applier) Apply(ctx context.Context, o order.Order, accrual *valueobject.
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if err := orderpg.SaveStatus(ctx, tx, o); err != nil {
+	updated, err := orderpg.SaveStatus(ctx, tx, o)
+	if err != nil {
 		return err
+	}
+	if !updated {
+		return nil
 	}
 
 	if accrual != nil {

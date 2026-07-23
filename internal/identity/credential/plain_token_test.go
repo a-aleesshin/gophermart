@@ -183,8 +183,6 @@ func TestPlainToken_RevealParseRoundTrip(t *testing.T) {
 	}
 }
 
-// Главный тест безопасности: секрет не должен утечь ни через String(), ни через
-// LogValue(), ни через форматирование — только через явный Reveal().
 func TestPlainToken_SecretDoesNotLeak(t *testing.T) {
 	// Arrange
 	const secret = "super-secret-value"
@@ -194,11 +192,11 @@ func TestPlainToken_SecretDoesNotLeak(t *testing.T) {
 	}
 
 	renderings := map[string]string{
-		"String()":    token.String(),
-		"LogValue()":  token.LogValue().String(),
-		"fmt %v":      fmt.Sprintf("%v", token),
-		"fmt %s":      fmt.Sprintf("%s", token),
-		"fmt %+v":     fmt.Sprintf("%+v", token),
+		"String()":      token.String(),
+		"LogValue()":    token.LogValue().String(),
+		"fmt %v":        fmt.Sprintf("%v", token),
+		"fmt %s":        fmt.Sprintf("%s", token),
+		"fmt %+v":       fmt.Sprintf("%+v", token),
 		"внутри слайса": fmt.Sprintf("%v", []credential.PlainToken{token}),
 	}
 

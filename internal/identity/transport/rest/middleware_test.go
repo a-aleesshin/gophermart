@@ -8,8 +8,8 @@ import (
 
 	"github.com/a-aleesshin/gophermart/internal/identity/auth"
 	"github.com/a-aleesshin/gophermart/internal/identity/transport/rest"
-	"github.com/a-aleesshin/gophermart/internal/platform/httpserver"
 	"github.com/a-aleesshin/gophermart/internal/kernel/valueobject"
+	"github.com/a-aleesshin/gophermart/internal/platform/httpserver"
 )
 
 type stubVerifier struct {
