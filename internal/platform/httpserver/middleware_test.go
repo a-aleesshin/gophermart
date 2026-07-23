@@ -133,6 +133,60 @@ func TestRecover_PassesThroughWhenNoPanic(t *testing.T) {
 	}
 }
 
+func TestRecover_InsideGzipReturns500(t *testing.T) {
+	// Arrange
+	log := discardLogger()
+	panicking := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic("boom")
+	})
+
+	handler := httpserver.Chain(panicking,
+		httpserver.Recover(log),
+		httpserver.RequestLogger(log),
+		httpserver.Gzip,
+		httpserver.Recover(log),
+	)
+
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	request.Header.Set("Accept-Encoding", "gzip")
+	recorder := httptest.NewRecorder()
+
+	// Act
+	handler.ServeHTTP(recorder, request)
+
+	// Assert
+	if recorder.Code != http.StatusInternalServerError {
+		t.Fatalf("статус = %d, ожидался 500", recorder.Code)
+	}
+	if got := recorder.Header().Get("Content-Encoding"); got != "gzip" {
+		t.Fatalf("Content-Encoding = %q, ожидался gzip", got)
+	}
+
+	reader, err := gzip.NewReader(recorder.Body)
+	if err != nil {
+		t.Fatalf("тело не является валидным gzip: %v", err)
+	}
+	defer reader.Close()
+
+	body, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatalf("распаковка тела: %v", err)
+	}
+
+	var payload struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		t.Fatalf("тело не JSON: %v (%q)", err, body)
+	}
+	if payload.Error != http.StatusText(http.StatusInternalServerError) {
+		t.Errorf("error = %q, ожидался обобщённый текст статуса", payload.Error)
+	}
+	if strings.Contains(string(body), "boom") {
+		t.Errorf("текст паники утёк в ответ: %q", body)
+	}
+}
+
 // --- RequestLogger ---
 
 func TestRequestLogger_LogsRequest(t *testing.T) {

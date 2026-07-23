@@ -92,6 +92,7 @@ func run() error {
 		httpserver.Recover(log),
 		httpserver.RequestLogger(log),
 		httpserver.Gzip,
+		httpserver.Recover(log),
 	)
 
 	identityHandler.Routes(router)
