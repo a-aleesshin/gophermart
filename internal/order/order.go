@@ -63,3 +63,48 @@ func (o Order) BelongsTo(userID valueobject.UserID) bool {
 func (o Order) IsEmpty() bool {
 	return o.number.IsZero() || o.userID.IsZero()
 }
+
+func (o Order) MarkProcessing() (Order, error) {
+	if o.status.IsTerminal() {
+		return o, ErrAlreadyTerminal
+	}
+
+	o.status = StatusProcessing()
+
+	return o, nil
+}
+
+func (o Order) MarkInvalid() (Order, error) {
+	if o.status.IsTerminal() {
+		return o, ErrAlreadyTerminal
+	}
+
+	o.status = StatusInvalid()
+
+	return o, nil
+}
+
+func (o Order) MarkProcessed() (Order, error) {
+	if o.status.IsTerminal() {
+		return o, ErrAlreadyTerminal
+	}
+
+	o.status = StatusProcessed()
+
+	return o, nil
+}
+
+func (o Order) ApplyAccrual(accrual valueobject.Money) (Order, error) {
+	if o.status.IsTerminal() {
+		return o, ErrAlreadyTerminal
+	}
+	if accrual.IsNegative() {
+		return o, ErrNegativeAccrual
+	}
+
+	o.status = StatusProcessed()
+	o.accrual = accrual
+	o.hasAccrual = true
+
+	return o, nil
+}

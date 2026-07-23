@@ -98,6 +98,41 @@ func (r OrderRepo) ListByUser(ctx context.Context, userID valueobject.UserID) ([
 	return orders, nil
 }
 
+// ListPending отдаёт заказы в нетерминальных статусах (NEW/PROCESSING) для
+// опроса воркером, самые старые первыми. Покрыто частичным индексом
+// idx_orders_pending, поэтому не сканирует всю таблицу.
+func (r OrderRepo) ListPending(ctx context.Context, limit int) ([]order.Order, error) {
+	const query = `
+		SELECT number, user_id, status, accrual, uploaded_at
+		FROM orders
+		WHERE status IN ('NEW', 'PROCESSING')
+		ORDER BY uploaded_at
+		LIMIT $1`
+
+	rows, err := r.db.Query(ctx, query, limit)
+	if err != nil {
+		return nil, fmt.Errorf("выборка необработанных заказов: %w", err)
+	}
+	defer rows.Close()
+
+	var orders []order.Order
+
+	for rows.Next() {
+		found, scanErr := scanOrder(rows)
+		if scanErr != nil {
+			return nil, fmt.Errorf("чтение заказа: %w", scanErr)
+		}
+
+		orders = append(orders, found)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("выборка необработанных заказов: %w", err)
+	}
+
+	return orders, nil
+}
+
 type rowScanner interface {
 	Scan(dest ...any) error
 }
