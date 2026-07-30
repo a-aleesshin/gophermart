@@ -65,17 +65,20 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := pg.NewPool(ctx, cfg.DatabaseURI)
-	if err != nil {
-		return err
-	}
-	defer pool.Close()
-
 	if err := pg.Migrate(cfg.DatabaseURI); err != nil {
 		return err
 	}
 
 	log.Info("миграции применены")
+
+	pool, err := pg.NewPool(ctx, cfg.DatabaseURI,
+		identitypg.StatusEnumType,
+		orderpg.StatusEnumType,
+	)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
 
 	accessTokens := auth.NewAccessTokenIssuer(
 		cfg.JWTSecret, cfg.JWTIssuer, cfg.JWTAudience, cfg.AccessTTL, time.Now,

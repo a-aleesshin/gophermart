@@ -19,6 +19,8 @@ import (
 // uniqueViolation — код нарушения UNIQUE в PostgreSQL.
 const uniqueViolation = "23505"
 
+const StatusEnumType = "order_status"
+
 // OrderRepo — репозиторий заказов. Удовлетворяет порты usecase.OrderRepo,
 // usecase.OrderLister и worker-порт ListPending.
 type OrderRepo struct {

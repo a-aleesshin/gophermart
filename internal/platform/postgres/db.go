@@ -20,10 +20,16 @@ type DB interface {
 }
 
 // NewPool создаёт пул по DATABASE_URI и проверяет соединение.
-func NewPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+func NewPool(ctx context.Context, dsn string, enumTypes ...string) (*pgxpool.Pool, error) {
 	config, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("разбор DATABASE_URI: %w", err)
+	}
+
+	if len(enumTypes) > 0 {
+		config.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+			return registerTypes(ctx, conn, enumTypes)
+		}
 	}
 
 	pool, err := pgxpool.NewWithConfig(ctx, config)
@@ -38,4 +44,17 @@ func NewPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	}
 
 	return pool, nil
+}
+
+func registerTypes(ctx context.Context, conn *pgx.Conn, names []string) error {
+	for _, name := range names {
+		t, err := conn.LoadType(ctx, name)
+		if err != nil {
+			return fmt.Errorf("регистрация типа %s: %w", name, err)
+		}
+
+		conn.TypeMap().RegisterType(t)
+	}
+
+	return nil
 }

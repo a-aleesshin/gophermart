@@ -13,6 +13,8 @@ import (
 	pg "github.com/a-aleesshin/gophermart/internal/platform/postgres"
 )
 
+const StatusEnumType = "session_status"
+
 // SessionRepo outbound-адаптер сессий.
 // Удовлетворяет usecase.SessionRepo (Save) и usecase.SessionStore (FindByID, Save).
 type SessionRepo struct {
