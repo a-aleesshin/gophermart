@@ -40,7 +40,7 @@ type responseDTO struct {
 // Client — HTTP-клиент системы расчёта начислений.
 type Client struct {
 	baseURL string
-	http    *http.Client
+	http    doer
 }
 
 // NewClient собирает клиент; nil вместо httpClient заменяется http.DefaultClient.
@@ -49,7 +49,7 @@ func NewClient(baseURL string, httpClient *http.Client) Client {
 		httpClient = http.DefaultClient
 	}
 
-	return Client{baseURL: baseURL, http: httpClient}
+	return Client{baseURL: baseURL, http: newRetryDoer(httpClient, defaultRetryConfig())}
 }
 
 // Fetch запрашивает расчёт по номеру заказа. Возвращает ErrOrderNotRegistered
