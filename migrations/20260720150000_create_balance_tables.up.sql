@@ -8,11 +8,14 @@ CREATE TABLE balances (
 );
 
 CREATE TABLE withdrawals (
-    id           BIGINT      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id      UUID        NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
-    order_number TEXT        NOT NULL,
-    sum          BIGINT      NOT NULL CHECK (sum > 0),
-    processed_at TIMESTAMPTZ NOT NULL
+    id           BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id      UUID         NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    order_number VARCHAR(255) NOT NULL,
+    sum          BIGINT       NOT NULL,
+    processed_at TIMESTAMPTZ  NOT NULL,
+
+    CONSTRAINT withdrawals_order_number_digits CHECK (order_number ~ '^[0-9]+$'),
+    CONSTRAINT withdrawals_sum_positive CHECK (sum > 0)
 );
 
 CREATE INDEX idx_withdrawals_user_processed ON withdrawals (user_id, processed_at DESC, id DESC);
