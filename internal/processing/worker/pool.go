@@ -65,7 +65,7 @@ func New(source orderSource, processor orderProcessor, cfg Config, log *slog.Log
 // Run запускает воркеров и цикл поллинга; блокируется до отмены ctx,
 // затем дожидается завершения всех воркеров.
 func (p *Pool) Run(ctx context.Context) error {
-	jobs := make(chan order.Order)
+	jobs := make(chan order.Order, p.cfg.Workers)
 
 	var wg sync.WaitGroup
 
@@ -127,7 +127,10 @@ func (p *Pool) dispatch(ctx context.Context, jobs chan<- order.Order) {
 
 func (p *Pool) work(ctx context.Context, jobs <-chan order.Order) {
 	for o := range jobs {
-		// Уважаем общую паузу до опроса.
+		if ctx.Err() != nil {
+			return
+		}
+
 		if err := p.limiter.Wait(ctx); err != nil {
 			return
 		}
