@@ -70,8 +70,17 @@ func parse(args []string, getenv func(string) string) (Config, error) {
 	cfg.JWTSecretGenerated = generated
 	cfg.JWTIssuer = envOrDefault(getenv, "JWT_ISSUER", "gophermart")
 	cfg.JWTAudience = envOrDefault(getenv, "JWT_AUDIENCE", "gophermart-clients")
-	cfg.AccessTTL = durationOrDefault(getenv, "ACCESS_TOKEN_TTL", 15*time.Minute)
-	cfg.RefreshTTL = durationOrDefault(getenv, "REFRESH_TOKEN_TTL", 30*24*time.Hour)
+
+	cfg.AccessTTL, err = durationOrDefault(getenv, "ACCESS_TOKEN_TTL", 15*time.Minute)
+	if err != nil {
+		return Config{}, err
+	}
+
+	cfg.RefreshTTL, err = durationOrDefault(getenv, "REFRESH_TOKEN_TTL", 30*24*time.Hour)
+	if err != nil {
+		return Config{}, err
+	}
+
 	// Secure-cookie по умолчанию включена; для локальной отладки по http
 	// её снимают через COOKIE_INSECURE.
 	cfg.SecureCookie = getenv("COOKIE_INSECURE") == ""
@@ -109,18 +118,16 @@ func envOrDefault(getenv func(string) string, key, fallback string) string {
 	return fallback
 }
 
-// durationOrDefault игнорирует неразбираемое значение и возвращает дефолт:
-// кривая переменная окружения не должна ронять запуск сервиса.
-func durationOrDefault(getenv func(string) string, key string, fallback time.Duration) time.Duration {
+func durationOrDefault(getenv func(string) string, key string, fallback time.Duration) (time.Duration, error) {
 	value := getenv(key)
 	if value == "" {
-		return fallback
+		return fallback, nil
 	}
 
 	parsed, err := time.ParseDuration(value)
 	if err != nil {
-		return fallback
+		return 0, fmt.Errorf("переменная %s=%q не является длительностью (пример: 15m, 720h): %w", key, value, err)
 	}
 
-	return parsed
+	return parsed, nil
 }

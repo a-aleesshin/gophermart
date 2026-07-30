@@ -218,12 +218,6 @@ func TestParse_Durations(t *testing.T) {
 			wantAccessTTL:  time.Hour,
 			wantRefreshTTL: 48 * time.Hour,
 		},
-		{
-			name:           "неразбираемые значения откатываются к дефолтам",
-			environ:        map[string]string{"ACCESS_TOKEN_TTL": "не-длительность", "REFRESH_TOKEN_TTL": "42"},
-			wantAccessTTL:  15 * time.Minute,
-			wantRefreshTTL: 30 * 24 * time.Hour,
-		},
 	}
 
 	for _, tt := range tests {
@@ -243,6 +237,31 @@ func TestParse_Durations(t *testing.T) {
 			}
 			if cfg.RefreshTTL != tt.wantRefreshTTL {
 				t.Errorf("RefreshTTL = %v, ожидалось %v", cfg.RefreshTTL, tt.wantRefreshTTL)
+			}
+		})
+	}
+}
+
+func TestParse_InvalidDurationFailsFast(t *testing.T) {
+	tests := []struct {
+		name    string
+		environ map[string]string
+	}{
+		{name: "битый ACCESS_TOKEN_TTL", environ: map[string]string{"ACCESS_TOKEN_TTL": "15minutes"}},
+		{name: "битый REFRESH_TOKEN_TTL", environ: map[string]string{"REFRESH_TOKEN_TTL": "42"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			tt.environ["DATABASE_URI"] = testDSN
+
+			// Act
+			_, err := parse(nil, env(tt.environ))
+
+			// Assert
+			if err == nil {
+				t.Fatal("ожидалась ошибка на неразбираемой длительности")
 			}
 		})
 	}
